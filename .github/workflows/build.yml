@@ -21,35 +21,30 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract project ZIP
-        run: |
-          mkdir -p extracted
-          unzip -o SPARTA-KB-BUILD-SOURCE.zip -d extracted
-          echo "Project files:"
-          find extracted -maxdepth 4 -type f | head -100
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Locate Gradle project
-        id: locate
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract project
         run: |
-          FILE=$(find extracted -type f -name gradlew | head -n 1)
-          if [ -z "$FILE" ]; then
-            echo "ERROR: gradlew not found"
-            find extracted -maxdepth 5 -type f
-            exit 1
-          fi
-          DIR=$(dirname "$FILE")
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-          echo "Found project: $DIR"
+          unzip -o SPARTA-KB-BUILD-SOURCE.zip -d extracted
+
+      - name: Install Android SDK components
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: |
-          cd "${{ steps.locate.outputs.dir }}"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          cd extracted
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SPARTA-KB-APK
-          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          path: extracted/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
